@@ -3,6 +3,10 @@
     <!-- The image story loads pictures over HTTP. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- For connecting to the smartwatch over BLE. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+
     <application
         android:allowBackup="false"
         android:label="Mentenaz Wearable"

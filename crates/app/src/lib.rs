@@ -4,10 +4,14 @@
 mod gallery;
 #[cfg(target_os = "android")]
 mod ime;
+#[cfg(target_os = "android")]
+mod watch_ble;
+#[cfg(target_os = "android")]
+mod watch_story;
 
 #[cfg(target_os = "android")]
 mod android {
-    use super::{gallery::Gallery, ime};
+    use super::{gallery::Gallery, ime, watch_ble};
     use gpui::{App, WindowOptions, prelude::*};
     use gpui_android::android::touch::AndroidPointer;
     use gpui_component::Root;
@@ -29,6 +33,8 @@ mod android {
 
         // SAFETY: these are the arguments JNI passed for GpuiActivity.
         unsafe { ime::register(env, class) };
+        // SAFETY: `env` is a valid JNI environment for the current thread.
+        unsafe { watch_ble::register(env) };
 
         let initial = usize::try_from(story).ok();
 

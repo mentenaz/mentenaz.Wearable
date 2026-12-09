@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/app"]
+members = ["crates/app", "crates/watch_protocol"]
 resolver = "2"
 
 [workspace.package]
@@ -30,3 +30,14 @@ calloop = { git = "https://github.com/zed-industries/calloop", rev = "3759371fee
 notify = { git = "https://github.com/zed-industries/notify", rev = "d842f16b2716bd60f09caf3ae3a894237ab38f54" }
 notify-types = { git = "https://github.com/zed-industries/notify", rev = "d842f16b2716bd60f09caf3ae3a894237ab38f54" }
 khronos-egl = { git = "https://github.com/zed-industries/khronos-egl", rev = "42214b36347b108fd9630ca6254b96dde59e04fe" }
+
+# Temporary: build against the uncommitted mobile-layout fixes in the
+# zed_Source_mobile worktree instead of the pushed rev above. Remove once
+# that worktree's commit is pushed to Forge Super and the rev pins above are
+# updated to it.
+[patch."https://github.com/mentenaz/mentenaz.Forge.Super"]
+gpui = { path = "../../zed_Source_mobile/crates/gpui" }
+gpui_android = { path = "../../zed_Source_mobile/crates/gpui_android" }
+gpui-component = { path = "../../zed_Source_mobile/crates/gpui_component" }
+gpui-component-assets = { path = "../../zed_Source_mobile/crates/gpui_component_assets" }
+gpui-component-story = { path = "../../zed_Source_mobile/crates/gpui_component_story" }

@@ -6,6 +6,8 @@ use gpui_component::{
 };
 use gpui_component_story::*;
 
+use crate::watch_story::WatchStory;
+
 struct Entry {
     title: fn() -> &'static str,
     open: fn(&mut Window, &mut App) -> Entity<StoryContainer>,
@@ -84,6 +86,7 @@ const ENTRIES: &[Entry] = entries![
     TooltipStory,
     TreeStory,
     VirtualListStory,
+    WatchStory,
 ];
 
 pub struct Gallery {

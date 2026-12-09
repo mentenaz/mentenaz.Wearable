@@ -155,6 +155,7 @@ public final class GpuiActivity extends Activity implements SurfaceHolder.Callba
 
         Log.i(TAG, "onCreate: creating SurfaceView");
         current = new WeakReference<>(this);
+        WatchBle.init(this);
         surfaceView = new TextSurfaceView(this);
         surfaceView.getHolder().addCallback(this);
         surfaceView.setOnTouchListener((view, event) -> {
@@ -173,6 +174,14 @@ public final class GpuiActivity extends Activity implements SurfaceHolder.Callba
         Log.i(TAG, "onCreate: nativeStarted=true");
 
         Log.i(TAG, "GPUI native runtime started");
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        boolean granted = grantResults.length > 0
+            && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        WatchBle.onPermissionResult(granted);
     }
 
     /** Forwards every pointer in view pixels; coordinates are x, y pairs. */

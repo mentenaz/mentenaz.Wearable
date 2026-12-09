@@ -1189,7 +1189,6 @@ dependencies = [
 [[package]]
 name = "derive_refineable"
 version = "0.1.0"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2171,7 +2170,6 @@ dependencies = [
 [[package]]
 name = "gpui"
 version = "0.2.2"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -2236,7 +2234,6 @@ dependencies = [
 [[package]]
 name = "gpui-base"
 version = "0.5.2"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "aho-corasick",
  "anyhow",
@@ -2268,7 +2265,6 @@ dependencies = [
 [[package]]
 name = "gpui-component"
 version = "0.5.2"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "anyhow",
  "chrono",
@@ -2279,6 +2275,7 @@ dependencies = [
  "gpui-base",
  "gpui-component-assets",
  "gpui-component-macros",
+ "gpui-component-mobile",
  "gpui_macros",
  "html5ever",
  "instant",
@@ -2313,7 +2310,6 @@ dependencies = [
 [[package]]
 name = "gpui-component-assets"
 version = "0.5.1"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "anyhow",
  "gpui",
@@ -2327,7 +2323,6 @@ dependencies = [
 [[package]]
 name = "gpui-component-macros"
 version = "0.5.1"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2335,9 +2330,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui-component-mobile"
+version = "0.1.0"
+dependencies = [
+ "gpui",
+]
+
+[[package]]
 name = "gpui-component-story"
 version = "0.5.1"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "anyhow",
  "autocorrect",
@@ -2349,6 +2350,7 @@ dependencies = [
  "gpui",
  "gpui-component",
  "gpui-component-assets",
+ "gpui-component-mobile",
  "gpui-fps",
  "gpui_platform",
  "gpui_web",
@@ -2372,7 +2374,6 @@ dependencies = [
 [[package]]
 name = "gpui-fps"
 version = "0.1.0"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "gpui",
  "instant",
@@ -2385,7 +2386,6 @@ dependencies = [
 [[package]]
 name = "gpui_android"
 version = "0.1.0"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "android_logger",
  "anyhow",
@@ -2400,6 +2400,7 @@ dependencies = [
  "ndk-sys",
  "parking_lot",
  "raw-window-handle",
+ "reqwest_client",
  "rustc-hash 2.1.3",
  "uuid",
 ]
@@ -2417,12 +2418,12 @@ dependencies = [
  "jni-sys 0.3.0",
  "log",
  "ndk",
+ "watch_protocol",
 ]
 
 [[package]]
 name = "gpui_apple"
 version = "0.1.0"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "anyhow",
  "async-task",
@@ -2460,7 +2461,6 @@ dependencies = [
 [[package]]
 name = "gpui_ios"
 version = "0.1.0"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
@@ -2481,7 +2481,6 @@ dependencies = [
 [[package]]
 name = "gpui_linux"
 version = "0.1.0"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -2507,7 +2506,6 @@ dependencies = [
 [[package]]
 name = "gpui_macos"
 version = "0.1.0"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -2546,7 +2544,6 @@ dependencies = [
 [[package]]
 name = "gpui_macros"
 version = "0.1.0"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "heck 0.5.0",
  "proc-macro2",
@@ -2557,7 +2554,6 @@ dependencies = [
 [[package]]
 name = "gpui_platform"
 version = "0.1.0"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "anyhow",
  "console_error_panic_hook",
@@ -2572,7 +2568,6 @@ dependencies = [
 [[package]]
 name = "gpui_shared_string"
 version = "0.1.0"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "schemars",
  "serde",
@@ -2582,7 +2577,6 @@ dependencies = [
 [[package]]
 name = "gpui_util"
 version = "0.1.0"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "anyhow",
  "log",
@@ -2593,7 +2587,6 @@ dependencies = [
 [[package]]
 name = "gpui_web"
 version = "0.1.0"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -2622,7 +2615,6 @@ dependencies = [
 [[package]]
 name = "gpui_wgpu"
 version = "0.1.0"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -2648,7 +2640,6 @@ dependencies = [
 [[package]]
 name = "gpui_windows"
 version = "0.1.0"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "accesskit",
  "accesskit_windows",
@@ -2942,7 +2933,6 @@ dependencies = [
 [[package]]
 name = "http_client"
 version = "0.1.0"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "anyhow",
  "bytes",
@@ -2959,10 +2949,10 @@ dependencies = [
 [[package]]
 name = "http_client_tls"
 version = "0.1.0"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "log",
  "rustls",
+ "rustls-pemfile",
  "rustls-platform-verifier",
  "webpki-roots",
 ]
@@ -5398,7 +5388,6 @@ dependencies = [
 [[package]]
 name = "refineable"
 version = "0.1.0"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "derive_refineable",
 ]
@@ -5441,7 +5430,6 @@ checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 [[package]]
 name = "reqwest_client"
 version = "0.1.0"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "anyhow",
  "bytes",
@@ -5798,7 +5786,6 @@ dependencies = [
 [[package]]
 name = "scheduler"
 version = "0.1.0"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "async-task",
  "backtrace",
@@ -6314,7 +6301,6 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 [[package]]
 name = "sum_tree"
 version = "0.1.0"
-source = "git+https://github.com/mentenaz/mentenaz.Forge.Super?rev=5b23fb8e5e1c1c9f002c7d6745bab43b020793dd#5b23fb8e5e1c1c9f002c7d6745bab43b020793dd"
 dependencies = [
  "heapless",
  "rayon",
@@ -7491,6 +7477,10 @@ dependencies = [
  "indexmap",
  "semver",
 ]
+
+[[package]]
+name = "watch_protocol"
+version = "0.1.0"
 
 [[package]]
 name = "wayland-sys"
