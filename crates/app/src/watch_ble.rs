@@ -32,6 +32,9 @@ pub enum WatchEvent {
     /// reported, not just watches - there's no reliable scan-time filter for this watch's
     /// service (see `WatchBle.startScan`'s doc), so the picker has to go by name.
     DeviceFound { name: String, mac: String },
+    /// The battery level (0-100), read via the standard GATT battery service - not part of the
+    /// FEEA command protocol, so it arrives separately from the other events here.
+    BatteryLevel(u8),
 }
 
 static EVENTS: Mutex<VecDeque<WatchEvent>> = Mutex::new(VecDeque::new());
@@ -355,4 +358,13 @@ pub unsafe extern "system" fn Java_dev_gpui_mobile_WatchBle_nativeBleDeviceFound
         (read(name), read(mac))
     };
     push_event(WatchEvent::DeviceFound { name, mac });
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_gpui_mobile_WatchBle_nativeBleBatteryLevel(
+    _env: *mut JNIEnv,
+    _class: jclass,
+    percent: jni_sys::jint,
+) {
+    push_event(WatchEvent::BatteryLevel(percent as u8));
 }

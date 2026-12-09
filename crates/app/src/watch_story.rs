@@ -23,6 +23,7 @@ pub struct WatchStory {
     /// many times a second while scanning).
     devices: Vec<(String, String)>,
     connected: bool,
+    battery: Option<u8>,
     step_goal: Option<u32>,
     /// Today's heart-rate samples, flattened across however many frames have arrived so far
     /// (each frame's first byte is a sequence number, stripped here - samples are appended in
@@ -63,6 +64,7 @@ impl WatchStory {
             scanning: false,
             devices: Vec::new(),
             connected: false,
+            battery: None,
             step_goal: None,
             heart_rate_samples: Vec::new(),
             last_unknown: None,
@@ -78,6 +80,7 @@ impl WatchStory {
             }
             WatchEvent::Disconnected => {
                 self.connected = false;
+                self.battery = None;
                 self.step_goal = None;
                 self.heart_rate_samples.clear();
             }
@@ -86,6 +89,7 @@ impl WatchStory {
                 self.heart_rate_samples.extend_from_slice(&payload[1..]);
             }
             WatchEvent::StepGoal(goal) => self.step_goal = Some(goal),
+            WatchEvent::BatteryLevel(percent) => self.battery = Some(percent),
             WatchEvent::Unknown { cmd, payload } => self.last_unknown = Some((cmd, payload)),
             WatchEvent::DeviceFound { name, mac } => {
                 match self.devices.iter_mut().find(|(_, m)| *m == mac) {
@@ -218,7 +222,11 @@ impl Render for WatchStory {
                 )
             })
             .when(self.connected, |this| {
-                this.child(
+                this.child(match self.battery {
+                    Some(percent) => format!("Battery: {percent}%"),
+                    None => "Battery: -".into(),
+                })
+                .child(
                     h_flex()
                         .gap_2()
                         .child(

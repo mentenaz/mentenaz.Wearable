@@ -42,6 +42,8 @@ public final class WatchBle {
     private static final UUID CHAR_FEE1 = UUID.fromString("0000fee1-0000-1000-8000-00805f9b34fb"); // status, notify
     private static final UUID CHAR_FEE2 = UUID.fromString("0000fee2-0000-1000-8000-00805f9b34fb"); // write commands
     private static final UUID CHAR_FEE3 = UUID.fromString("0000fee3-0000-1000-8000-00805f9b34fb"); // command replies, notify
+    private static final UUID SERVICE_BATTERY = UUID.fromString("0000180f-0000-1000-8000-00805f9b34fb");
+    private static final UUID CHAR_BATTERY_LEVEL = UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb");
     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
 
     private static final int PERMISSION_REQUEST_CODE = 7342;
@@ -53,12 +55,19 @@ public final class WatchBle {
         Manifest.permission.BLUETOOTH_SCAN,
     };
 
+    /** How long to wait before retrying after an unexpected disconnect (not one we asked for). */
+    private static final long RECONNECT_DELAY_MS = 5000;
+
     private static Context appContext;
     private static WeakReference<Activity> activityRef = new WeakReference<>(null);
     private static BluetoothGatt gatt;
     private static BluetoothGattCharacteristic fee2;
     private static BluetoothLeScanner scanner;
     private static Runnable pendingAction;
+    private static final android.os.Handler mainHandler =
+        new android.os.Handler(android.os.Looper.getMainLooper());
+    private static Runnable pendingReconnect;
+    private static boolean userInitiatedDisconnect;
 
     /** Called once from {@link GpuiActivity#onCreate}. */
     public static void init(Activity activity) {
@@ -178,15 +187,33 @@ public final class WatchBle {
     }
 
     private static void doConnect(String mac) {
+        userInitiatedDisconnect = false;
         BluetoothManager manager = appContext.getSystemService(BluetoothManager.class);
         BluetoothAdapter adapter = manager != null ? manager.getAdapter() : null;
         if (adapter == null || !adapter.isEnabled()) {
             Log.e(TAG, "Bluetooth adapter unavailable or disabled");
             nativeBleDisconnected();
+            // No BluetoothGatt ever got created, so onConnectionStateChange will never fire to
+            // schedule a retry itself - without this, a retry landing while Bluetooth happens
+            // to still be off would give up permanently instead of continuing to retry
+            // (confirmed the hard way: toggling Bluetooth off then back on past the retry delay
+            // left it stuck disconnected).
+            scheduleReconnect(mac);
             return;
         }
         BluetoothDevice device = adapter.getRemoteDevice(mac);
         gatt = device.connectGatt(appContext, false, callback);
+    }
+
+    private static void scheduleReconnect(String mac) {
+        if (userInitiatedDisconnect) return;
+        Log.i(TAG, "Retrying in " + RECONNECT_DELAY_MS + "ms");
+        cancelPendingReconnect();
+        pendingReconnect = () -> {
+            pendingReconnect = null;
+            connect(mac);
+        };
+        mainHandler.postDelayed(pendingReconnect, RECONNECT_DELAY_MS);
     }
 
     /**
@@ -242,9 +269,11 @@ public final class WatchBle {
         }
     };
 
-    /** Called from Rust to end the connection and reset state. */
+    /** Called from Rust to end the connection and reset state. Will not auto-reconnect. */
     @SuppressWarnings("unused")
     public static void disconnect() {
+        userInitiatedDisconnect = true;
+        cancelPendingReconnect();
         ops.clear();
         opInFlight = false;
         fee2 = null;
@@ -252,6 +281,13 @@ public final class WatchBle {
             gatt.disconnect();
             gatt.close();
             gatt = null;
+        }
+    }
+
+    private static void cancelPendingReconnect() {
+        if (pendingReconnect != null) {
+            mainHandler.removeCallbacks(pendingReconnect);
+            pendingReconnect = null;
         }
     }
 
@@ -284,8 +320,12 @@ public final class WatchBle {
             if (newState == BluetoothProfile.STATE_CONNECTED) {
                 g.discoverServices();
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                String mac = g.getDevice().getAddress();
                 fee2 = null;
+                g.close();
+                gatt = null;
                 nativeBleDisconnected();
+                scheduleReconnect(mac);
             }
         }
 
@@ -325,6 +365,32 @@ public final class WatchBle {
             }
             lastMacPrefs().edit().putString(PREF_LAST_MAC, g.getDevice().getAddress()).apply();
             nativeBleReady();
+
+            // Battery is standard GATT, not part of the FEEA command protocol - best-effort,
+            // since not every watch necessarily exposes it the same way.
+            BluetoothGattService batteryService = g.getService(SERVICE_BATTERY);
+            BluetoothGattCharacteristic batteryLevel = batteryService != null
+                ? batteryService.getCharacteristic(CHAR_BATTERY_LEVEL)
+                : null;
+            if (batteryLevel != null) {
+                BluetoothGattDescriptor cccd = batteryLevel.getDescriptor(CCCD);
+                if (cccd != null) {
+                    enqueue(() -> {
+                        g.setCharacteristicNotification(batteryLevel, true);
+                        cccd.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+                        if (!g.writeDescriptor(cccd)) {
+                            Log.w(TAG, "writeDescriptor rejected for battery level");
+                            opFinished();
+                        }
+                    });
+                }
+                enqueue(() -> {
+                    if (!g.readCharacteristic(batteryLevel)) {
+                        Log.w(TAG, "readCharacteristic rejected for battery level");
+                        opFinished();
+                    }
+                });
+            }
         }
 
         @Override
@@ -338,9 +404,20 @@ public final class WatchBle {
         }
 
         @Override
+        public void onCharacteristicRead(BluetoothGatt g, BluetoothGattCharacteristic ch, byte[] value, int status) {
+            if (status == BluetoothGatt.GATT_SUCCESS && CHAR_BATTERY_LEVEL.equals(ch.getUuid())
+                && value.length > 0) {
+                nativeBleBatteryLevel(value[0] & 0xFF);
+            }
+            opFinished();
+        }
+
+        @Override
         public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic ch, byte[] value) {
             if (CHAR_FEE3.equals(ch.getUuid()) || CHAR_FEE1.equals(ch.getUuid())) {
                 nativeBleNotify(value);
+            } else if (CHAR_BATTERY_LEVEL.equals(ch.getUuid()) && value.length > 0) {
+                nativeBleBatteryLevel(value[0] & 0xFF);
             }
         }
     };
@@ -356,4 +433,7 @@ public final class WatchBle {
 
     /** Called for every BLE advertisement seen during a scan started by {@link #startScan}. */
     private static native void nativeBleDeviceFound(String name, String mac);
+
+    /** Called with the battery level (0-100) whenever it's read or changes. */
+    private static native void nativeBleBatteryLevel(int percent);
 }
