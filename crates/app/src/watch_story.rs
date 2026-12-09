@@ -5,17 +5,23 @@
 
 use std::time::Duration;
 
-use gpui::{App, Context, Entity, FocusHandle, Focusable, Render, Task, Window, div, prelude::*};
-use gpui_component::{ActiveTheme as _, Disableable as _, button::Button, h_flex, v_flex};
+use gpui::{
+    App, Context, Entity, FocusHandle, Focusable, Render, SharedString, Task, Window, div, px,
+    prelude::*,
+};
+use gpui_component::{
+    ActiveTheme as _, Disableable as _, button::Button, h_flex, scroll::ScrollableElement as _,
+    v_flex,
+};
 
 use crate::watch_ble::{self, WatchEvent};
 
-/// Hardcoded to the watch used throughout this project's BLE research - see
-/// `E:\mentenaz\watch-research\NOTES.md`. A real device picker is future work.
-const RESEARCH_WATCH_MAC: &str = "FE:8C:00:D4:3F:A3";
-
 pub struct WatchStory {
     focus_handle: FocusHandle,
+    scanning: bool,
+    /// Discovered devices, in first-seen order, deduplicated by MAC (an advertisement repeats
+    /// many times a second while scanning).
+    devices: Vec<(String, String)>,
     connected: bool,
     step_goal: Option<u32>,
     /// Today's heart-rate samples, flattened across however many frames have arrived so far
@@ -54,6 +60,8 @@ impl WatchStory {
 
         Self {
             focus_handle: cx.focus_handle(),
+            scanning: false,
+            devices: Vec::new(),
             connected: false,
             step_goal: None,
             heart_rate_samples: Vec::new(),
@@ -64,7 +72,10 @@ impl WatchStory {
 
     fn apply(&mut self, event: WatchEvent) {
         match event {
-            WatchEvent::Ready => self.connected = true,
+            WatchEvent::Ready => {
+                self.scanning = false;
+                self.connected = true;
+            }
             WatchEvent::Disconnected => {
                 self.connected = false;
                 self.step_goal = None;
@@ -76,11 +87,31 @@ impl WatchStory {
             }
             WatchEvent::StepGoal(goal) => self.step_goal = Some(goal),
             WatchEvent::Unknown { cmd, payload } => self.last_unknown = Some((cmd, payload)),
+            WatchEvent::DeviceFound { name, mac } => {
+                match self.devices.iter_mut().find(|(_, m)| *m == mac) {
+                    Some(existing) => existing.0 = name,
+                    None => self.devices.push((name, mac)),
+                }
+            }
         }
     }
 
-    fn connect(&mut self, cx: &mut Context<Self>) {
-        watch_ble::connect(RESEARCH_WATCH_MAC);
+    fn start_scan(&mut self, cx: &mut Context<Self>) {
+        self.devices.clear();
+        self.scanning = true;
+        watch_ble::start_scan();
+        cx.notify();
+    }
+
+    fn stop_scan(&mut self, cx: &mut Context<Self>) {
+        self.scanning = false;
+        watch_ble::stop_scan();
+        cx.notify();
+    }
+
+    fn connect(&mut self, mac: &str, cx: &mut Context<Self>) {
+        self.scanning = false;
+        watch_ble::connect(mac);
         cx.notify();
     }
 
@@ -139,46 +170,83 @@ impl Render for WatchStory {
             .text_color(cx.theme().foreground)
             .child(format!(
                 "Status: {}",
-                if self.connected { "connected" } else { "disconnected" }
+                if self.connected {
+                    "connected"
+                } else if self.scanning {
+                    "scanning"
+                } else {
+                    "disconnected"
+                }
             ))
-            .child(
-                h_flex().gap_2().child(
-                    Button::new("connect")
-                        .label("Connect")
-                        .disabled(self.connected)
-                        .on_click(cx.listener(|this, _, _, cx| this.connect(cx))),
-                ),
-            )
-            .child(
-                h_flex()
-                    .gap_2()
-                    .child(
-                        Button::new("query-heart-rate")
-                            .label("Query heart rate")
-                            .disabled(!self.connected)
-                            .on_click(cx.listener(|this, _, _, cx| this.query_heart_rate(cx))),
-                    )
-                    .child(
-                        Button::new("query-step-goal")
-                            .label("Query step goal")
-                            .disabled(!self.connected)
-                            .on_click(cx.listener(|this, _, _, cx| this.query_step_goal(cx))),
-                    ),
-            )
-            .child(match self.step_goal {
-                Some(goal) => format!("Step goal: {goal}"),
-                None => "Step goal: -".into(),
-            })
-            .child(if self.heart_rate_samples.is_empty() {
-                "Heart rate: no data yet".to_string()
-            } else {
-                format!(
-                    "Heart rate: {non_zero_samples}/{} readings today, latest {}",
-                    self.heart_rate_samples.len(),
-                    latest_non_zero
-                        .map(|bpm| format!("{bpm} bpm"))
-                        .unwrap_or_else(|| "n/a".into())
+            .when(!self.connected, |this| {
+                this.child(
+                    h_flex().gap_2().child(if self.scanning {
+                        Button::new("stop-scan")
+                            .label("Stop scan")
+                            .on_click(cx.listener(|this, _, _, cx| this.stop_scan(cx)))
+                    } else {
+                        Button::new("scan")
+                            .label("Scan for devices")
+                            .on_click(cx.listener(|this, _, _, cx| this.start_scan(cx)))
+                    }),
                 )
+                .child(
+                    v_flex()
+                        .gap_1()
+                        .max_h(px(256.))
+                        .overflow_y_scrollbar()
+                        .children(self.devices.iter().map(|(name, mac)| {
+                            let label = if name.is_empty() {
+                                mac.clone()
+                            } else {
+                                format!("{name} ({mac})")
+                            };
+                            let mac = mac.clone();
+                            div()
+                                .id(SharedString::from(mac.clone()))
+                                .px_2()
+                                .py_1()
+                                .border_1()
+                                .rounded_md()
+                                .border_color(cx.theme().border)
+                                .active(|style| style.bg(cx.theme().muted))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.connect(&mac, cx);
+                                }))
+                                .child(label)
+                        })),
+                )
+            })
+            .when(self.connected, |this| {
+                this.child(
+                    h_flex()
+                        .gap_2()
+                        .child(
+                            Button::new("query-heart-rate")
+                                .label("Query heart rate")
+                                .on_click(cx.listener(|this, _, _, cx| this.query_heart_rate(cx))),
+                        )
+                        .child(
+                            Button::new("query-step-goal")
+                                .label("Query step goal")
+                                .on_click(cx.listener(|this, _, _, cx| this.query_step_goal(cx))),
+                        ),
+                )
+                .child(match self.step_goal {
+                    Some(goal) => format!("Step goal: {goal}"),
+                    None => "Step goal: -".into(),
+                })
+                .child(if self.heart_rate_samples.is_empty() {
+                    "Heart rate: no data yet".to_string()
+                } else {
+                    format!(
+                        "Heart rate: {non_zero_samples}/{} readings today, latest {}",
+                        self.heart_rate_samples.len(),
+                        latest_non_zero
+                            .map(|bpm| format!("{bpm} bpm"))
+                            .unwrap_or_else(|| "n/a".into())
+                    )
+                })
             })
             .children(self.last_unknown.as_ref().map(|(cmd, payload)| {
                 div().text_color(cx.theme().muted_foreground).child(format!(

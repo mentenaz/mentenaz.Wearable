@@ -96,7 +96,15 @@ pub struct Gallery {
 impl Gallery {
     pub fn new(initial: Option<usize>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut this = Self { current: None };
-        if let Some(index) = initial {
+        // A plain launch (no `--ei story N`) opens the Watch screen by default - this is the
+        // real app now, not just a component gallery. The gallery itself stays reachable via
+        // the Watch screen's "Back" button, as a dev tool for working on components.
+        let index = initial.or_else(|| {
+            ENTRIES
+                .iter()
+                .position(|entry| (entry.title)() == WatchStory::title())
+        });
+        if let Some(index) = index {
             this.open(index, window, cx);
         }
         this

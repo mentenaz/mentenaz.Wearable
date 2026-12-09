@@ -11,6 +11,10 @@ import android.bluetooth.BluetoothGattDescriptor;
 import android.bluetooth.BluetoothGattService;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
+import android.bluetooth.le.BluetoothLeScanner;
+import android.bluetooth.le.ScanCallback;
+import android.bluetooth.le.ScanResult;
+import android.bluetooth.le.ScanSettings;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.util.Log;
@@ -41,11 +45,17 @@ public final class WatchBle {
 
     private static final int PERMISSION_REQUEST_CODE = 7342;
 
+    private static final String[] BLE_PERMISSIONS = {
+        Manifest.permission.BLUETOOTH_CONNECT,
+        Manifest.permission.BLUETOOTH_SCAN,
+    };
+
     private static Context appContext;
     private static WeakReference<Activity> activityRef = new WeakReference<>(null);
     private static BluetoothGatt gatt;
     private static BluetoothGattCharacteristic fee2;
-    private static String pendingMac;
+    private static BluetoothLeScanner scanner;
+    private static Runnable pendingAction;
 
     /** Called once from {@link GpuiActivity#onCreate}. */
     public static void init(Activity activity) {
@@ -53,19 +63,54 @@ public final class WatchBle {
         activityRef = new WeakReference<>(activity);
     }
 
+    private static boolean hasBlePermissions() {
+        for (String permission : BLE_PERMISSIONS) {
+            if (appContext.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Runs `action` once `BLUETOOTH_CONNECT`/`BLUETOOTH_SCAN` are both granted, requesting them
+     * first if needed and resuming via {@link #onPermissionResult} once the user answers -
+     * rather than letting a BLE call throw a `SecurityException`, which crashes the app outright
+     * instead of just failing the call (confirmed the hard way).
+     */
+    private static void runWithBlePermissions(Runnable action) {
+        if (appContext == null) {
+            Log.e(TAG, "called before init(activity)");
+            nativeBleDisconnected();
+            return;
+        }
+        if (hasBlePermissions()) {
+            action.run();
+            return;
+        }
+        Activity activity = activityRef.get();
+        if (activity == null) {
+            Log.e(TAG, "Need to request BLE permissions but the Activity is gone");
+            nativeBleDisconnected();
+            return;
+        }
+        pendingAction = action;
+        activity.requestPermissions(BLE_PERMISSIONS, PERMISSION_REQUEST_CODE);
+    }
+
     /**
      * Called from {@link GpuiActivity#onRequestPermissionsResult} once the user has answered
-     * the `BLUETOOTH_CONNECT` prompt. Resumes whatever {@link #connect} call triggered it, if
-     * any, or drops it if the user denied the permission.
+     * the BLE permission prompt. Resumes whatever call triggered it, if any, or drops it if the
+     * user denied any of the permissions.
      */
     public static void onPermissionResult(boolean granted) {
-        String mac = pendingMac;
-        pendingMac = null;
-        if (mac == null) return;
+        Runnable action = pendingAction;
+        pendingAction = null;
+        if (action == null) return;
         if (granted) {
-            doConnect(mac);
+            action.run();
         } else {
-            Log.w(TAG, "BLUETOOTH_CONNECT denied; cannot connect to the watch");
+            Log.w(TAG, "BLE permissions denied");
             nativeBleDisconnected();
         }
     }
@@ -97,41 +142,15 @@ public final class WatchBle {
         drain();
     }
 
-    /**
-     * Called from Rust to start a connection to the watch at this MAC address. Requests the
-     * `BLUETOOTH_CONNECT` runtime permission first if it hasn't been granted yet, and resumes
-     * via {@link #onPermissionResult} once the user answers, rather than letting
-     * {@code connectGatt} throw a `SecurityException` (confirmed the hard way: it crashes the
-     * app outright, it doesn't just fail the call).
-     */
+    /** Called from Rust to start a connection to the watch at this MAC address. */
     @SuppressWarnings("unused")
     public static void connect(String mac) {
         if (gatt != null) {
             Log.w(TAG, "connect() called while already connected/connecting; ignoring");
             return;
         }
-        if (appContext == null) {
-            Log.e(TAG, "connect() called before init(activity)");
-            nativeBleDisconnected();
-            return;
-        }
-        boolean hasPermission = appContext.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
-            == PackageManager.PERMISSION_GRANTED;
-        if (hasPermission) {
-            doConnect(mac);
-            return;
-        }
-        Activity activity = activityRef.get();
-        if (activity == null) {
-            Log.e(TAG, "Need to request BLUETOOTH_CONNECT but the Activity is gone");
-            nativeBleDisconnected();
-            return;
-        }
-        pendingMac = mac;
-        activity.requestPermissions(
-            new String[] {Manifest.permission.BLUETOOTH_CONNECT},
-            PERMISSION_REQUEST_CODE
-        );
+        stopScan();
+        runWithBlePermissions(() -> doConnect(mac));
     }
 
     private static void doConnect(String mac) {
@@ -145,6 +164,59 @@ public final class WatchBle {
         BluetoothDevice device = adapter.getRemoteDevice(mac);
         gatt = device.connectGatt(appContext, false, callback);
     }
+
+    /**
+     * Called from Rust to start scanning for nearby BLE devices. Every result (not just the
+     * watch - there's no reliable way to filter by the FEEA service at scan time, since the
+     * watch advertises it as Service Data rather than in the Service UUID list ScanFilter
+     * matches against) is reported through {@link #nativeBleDeviceFound}; it's up to whoever is
+     * picking a device to recognize their own watch by name.
+     */
+    @SuppressWarnings("unused")
+    public static void startScan() {
+        runWithBlePermissions(WatchBle::doStartScan);
+    }
+
+    private static void doStartScan() {
+        BluetoothManager manager = appContext.getSystemService(BluetoothManager.class);
+        BluetoothAdapter adapter = manager != null ? manager.getAdapter() : null;
+        if (adapter == null || !adapter.isEnabled()) {
+            Log.e(TAG, "Bluetooth adapter unavailable or disabled");
+            return;
+        }
+        scanner = adapter.getBluetoothLeScanner();
+        if (scanner == null) {
+            Log.e(TAG, "BluetoothLeScanner unavailable");
+            return;
+        }
+        ScanSettings settings = new ScanSettings.Builder()
+            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+            .build();
+        scanner.startScan(List.of(), settings, scanCallback);
+    }
+
+    /** Called from Rust to stop an in-progress scan. Harmless if none is running. */
+    @SuppressWarnings("unused")
+    public static void stopScan() {
+        if (scanner != null) {
+            scanner.stopScan(scanCallback);
+            scanner = null;
+        }
+    }
+
+    private static final ScanCallback scanCallback = new ScanCallback() {
+        @Override
+        public void onScanResult(int callbackType, ScanResult result) {
+            BluetoothDevice device = result.getDevice();
+            String name = device.getName();
+            nativeBleDeviceFound(name != null ? name : "", device.getAddress());
+        }
+
+        @Override
+        public void onScanFailed(int errorCode) {
+            Log.e(TAG, "BLE scan failed: errorCode=" + errorCode);
+        }
+    };
 
     /** Called from Rust to end the connection and reset state. */
     @SuppressWarnings("unused")
@@ -256,4 +328,7 @@ public final class WatchBle {
 
     /** Called with the raw bytes of every notification from `fee1`/`fee3`. */
     private static native void nativeBleNotify(byte[] data);
+
+    /** Called for every BLE advertisement seen during a scan started by {@link #startScan}. */
+    private static native void nativeBleDeviceFound(String name, String mac);
 }

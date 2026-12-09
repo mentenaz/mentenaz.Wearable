@@ -28,6 +28,10 @@ pub enum WatchEvent {
     StepGoal(u32),
     /// Anything else - logged by the UI, if at all, rather than acted on.
     Unknown { cmd: i8, payload: Vec<u8> },
+    /// A BLE advertisement seen during a scan started by [`start_scan`]. Every nearby device is
+    /// reported, not just watches - there's no reliable scan-time filter for this watch's
+    /// service (see `WatchBle.startScan`'s doc), so the picker has to go by name.
+    DeviceFound { name: String, mac: String },
 }
 
 static EVENTS: Mutex<VecDeque<WatchEvent>> = Mutex::new(VecDeque::new());
@@ -51,6 +55,8 @@ struct Registration {
     connect: usize,
     send_frame: usize,
     disconnect: usize,
+    start_scan: usize,
+    stop_scan: usize,
 }
 
 // SAFETY: the addresses are to a JavaVM, a global class ref and method IDs, all of which stay
@@ -100,7 +106,14 @@ pub unsafe fn register(env: *mut JNIEnv) {
         );
         let send_frame = get_method(env, class, c"sendFrame".as_ptr(), c"([B)V".as_ptr());
         let disconnect = get_method(env, class, c"disconnect".as_ptr(), c"()V".as_ptr());
-        if connect.is_null() || send_frame.is_null() || disconnect.is_null() {
+        let start_scan = get_method(env, class, c"startScan".as_ptr(), c"()V".as_ptr());
+        let stop_scan = get_method(env, class, c"stopScan".as_ptr(), c"()V".as_ptr());
+        if connect.is_null()
+            || send_frame.is_null()
+            || disconnect.is_null()
+            || start_scan.is_null()
+            || stop_scan.is_null()
+        {
             log::error!("Could not find one or more WatchBle methods");
             return;
         }
@@ -118,6 +131,8 @@ pub unsafe fn register(env: *mut JNIEnv) {
             connect: connect as usize,
             send_frame: send_frame as usize,
             disconnect: disconnect as usize,
+            start_scan: start_scan as usize,
+            stop_scan: stop_scan as usize,
         }
     };
     let _ = REGISTRATION.set(registration);
@@ -198,6 +213,21 @@ pub fn send_frame(frame: &[u8]) {
 
 /// Ends the connection to the watch, if any.
 pub fn disconnect() {
+    call_no_args(|r| r.disconnect);
+}
+
+/// Starts scanning for nearby BLE devices. Every advertisement seen is reported as a
+/// [`WatchEvent::DeviceFound`] through [`drain_events`].
+pub fn start_scan() {
+    call_no_args(|r| r.start_scan);
+}
+
+/// Stops an in-progress scan. Harmless if none is running.
+pub fn stop_scan() {
+    call_no_args(|r| r.stop_scan);
+}
+
+fn call_no_args(method: impl FnOnce(&Registration) -> usize) {
     with_env(|env| unsafe {
         let Some(registration) = REGISTRATION.get() else {
             return;
@@ -209,7 +239,7 @@ pub fn disconnect() {
         call(
             env,
             registration.class as jclass,
-            registration.disconnect as _,
+            method(registration) as _,
             std::ptr::null(),
         );
     });
@@ -284,4 +314,30 @@ pub unsafe extern "system" fn Java_dev_gpui_mobile_WatchBle_nativeBleNotify(
             None => log::warn!("watch_ble: malformed frame {:02X?}", frame),
         }
     }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_dev_gpui_mobile_WatchBle_nativeBleDeviceFound(
+    env: *mut JNIEnv,
+    _class: jclass,
+    name: jstring,
+    mac: jstring,
+) {
+    // SAFETY: JNI passes a valid environment and non-null strings (possibly empty, never null,
+    // per WatchBle.java's scan callback).
+    let (name, mac) = unsafe {
+        let jni = &**env;
+        let (Some(get_len), Some(get_region)) = (jni.GetStringLength, jni.GetStringRegion) else {
+            log::error!("JNI string functions are unavailable");
+            return;
+        };
+        let read = |s: jstring| {
+            let length = get_len(env, s);
+            let mut units = vec![0u16; length as usize];
+            get_region(env, s, 0, length, units.as_mut_ptr());
+            String::from_utf16_lossy(&units)
+        };
+        (read(name), read(mac))
+    };
+    push_event(WatchEvent::DeviceFound { name, mac });
 }

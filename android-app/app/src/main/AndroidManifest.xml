@@ -3,8 +3,12 @@
     <!-- The image story loads pictures over HTTP. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- For connecting to the smartwatch over BLE. -->
+    <!-- For connecting to and discovering the smartwatch over BLE. We only use scan results to
+         list/connect to devices, never to infer location, so this declares neverForLocation. -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 
     <application

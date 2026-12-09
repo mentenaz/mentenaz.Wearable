@@ -179,8 +179,10 @@ public final class GpuiActivity extends Activity implements SurfaceHolder.Callba
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        boolean granted = grantResults.length > 0
-            && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        boolean granted = grantResults.length > 0;
+        for (int result : grantResults) {
+            granted &= result == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        }
         WatchBle.onPermissionResult(granted);
     }
 
