@@ -23,6 +23,7 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Queue;
+import java.util.TimeZone;
 import java.util.UUID;
 
 /**
@@ -173,6 +174,17 @@ public final class WatchBle {
 
     private static SharedPreferences lastMacPrefs() {
         return appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+    }
+
+    /**
+     * Called from Rust to get the device's current UTC offset in seconds, for building the
+     * `SET_TIMEZONE` command frame. Rust has no portable way to read the local timezone on
+     * Android itself, so this stays on the Java side, same as the SharedPreferences-backed
+     * last-MAC lookup above.
+     */
+    @SuppressWarnings("unused")
+    public static int getTimezoneOffsetSeconds() {
+        return TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 1000;
     }
 
     /** Called from Rust to start a connection to the watch at this MAC address. */

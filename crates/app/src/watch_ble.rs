@@ -61,6 +61,7 @@ struct Registration {
     start_scan: usize,
     stop_scan: usize,
     try_reconnect_last_device: usize,
+    get_timezone_offset_seconds: usize,
 }
 
 // SAFETY: the addresses are to a JavaVM, a global class ref and method IDs, all of which stay
@@ -118,12 +119,19 @@ pub unsafe fn register(env: *mut JNIEnv) {
             c"tryReconnectLastDevice".as_ptr(),
             c"()V".as_ptr(),
         );
+        let get_timezone_offset_seconds = get_method(
+            env,
+            class,
+            c"getTimezoneOffsetSeconds".as_ptr(),
+            c"()I".as_ptr(),
+        );
         if connect.is_null()
             || send_frame.is_null()
             || disconnect.is_null()
             || start_scan.is_null()
             || stop_scan.is_null()
             || try_reconnect_last_device.is_null()
+            || get_timezone_offset_seconds.is_null()
         {
             log::error!("Could not find one or more WatchBle methods");
             return;
@@ -145,6 +153,7 @@ pub unsafe fn register(env: *mut JNIEnv) {
             start_scan: start_scan as usize,
             stop_scan: stop_scan as usize,
             try_reconnect_last_device: try_reconnect_last_device as usize,
+            get_timezone_offset_seconds: get_timezone_offset_seconds as usize,
         }
     };
     let _ = REGISTRATION.set(registration);
@@ -243,6 +252,23 @@ pub fn stop_scan() {
 /// called once at startup (see `lib.rs`'s `nativeStart`).
 pub fn try_reconnect_last_device() {
     call_no_args(|r| r.try_reconnect_last_device);
+}
+
+/// The device's current UTC offset in seconds (e.g. `7200` for UTC+2), for the `SET_TIMEZONE`
+/// command. Rust has no portable way to read this on Android, so it's queried from Java instead.
+pub fn timezone_offset_seconds() -> Option<i32> {
+    with_env(|env| unsafe {
+        let registration = REGISTRATION.get()?;
+        let jni = &**env;
+        let call = jni.CallStaticIntMethodA?;
+        Some(call(
+            env,
+            registration.class as jclass,
+            registration.get_timezone_offset_seconds as _,
+            std::ptr::null(),
+        ))
+    })
+    .flatten()
 }
 
 fn call_no_args(method: impl FnOnce(&Registration) -> usize) {

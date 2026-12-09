@@ -3,7 +3,7 @@
 //! render thread; `watch_ble::drain_events()` is how events cross over from the JNI callback
 //! thread, polled on a timer (same pattern `ProgressStory` uses for its animation).
 
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use gpui::{
     App, Context, Entity, FocusHandle, Focusable, Render, SharedString, Task, Window, div, px,
@@ -30,6 +30,7 @@ pub struct WatchStory {
     /// the order their frames arrive, which is the order the watch sends them in).
     heart_rate_samples: Vec<u8>,
     last_unknown: Option<(i8, Vec<u8>)>,
+    last_time_synced: Option<u64>,
     _poll_task: Task<()>,
 }
 
@@ -68,6 +69,7 @@ impl WatchStory {
             step_goal: None,
             heart_rate_samples: Vec::new(),
             last_unknown: None,
+            last_time_synced: None,
             _poll_task: poll_task,
         }
     }
@@ -123,6 +125,37 @@ impl WatchStory {
         self.heart_rate_samples.clear();
         let frame = watch_protocol::build_frame(watch_protocol::cmd::TODAY_HEART_RATE, &[0]);
         watch_ble::send_frame(&frame);
+        cx.notify();
+    }
+
+    /// Sends `SET_TIME` then `SET_TIMEZONE`, per `syncTime()` in the decompiled Da Fit code
+    /// (see the research notes). Both are fire-and-forget "set" commands - the watch doesn't
+    /// send a response frame for either, confirmed in the standalone probe app this was ported
+    /// from, so there's nothing here to wait for or display beyond having sent them.
+    fn sync_time(&mut self, cx: &mut Context<Self>) {
+        let seconds = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let mut time_payload = [0u8; 5];
+        time_payload[..4].copy_from_slice(&(seconds as u32).to_be_bytes());
+        time_payload[4] = 0x08;
+        watch_ble::send_frame(&watch_protocol::build_frame(
+            watch_protocol::cmd::SET_TIME,
+            &time_payload,
+        ));
+
+        let offset = watch_ble::timezone_offset_seconds().unwrap_or(0);
+        let mut tz_payload = [0u8; 6];
+        tz_payload[0] = 0x07;
+        tz_payload[1] = 0x00;
+        tz_payload[2..].copy_from_slice(&offset.to_le_bytes());
+        watch_ble::send_frame(&watch_protocol::build_frame(
+            watch_protocol::cmd::SET_TIMEZONE,
+            &tz_payload,
+        ));
+
+        self.last_time_synced = Some(seconds);
         cx.notify();
     }
 
@@ -238,8 +271,16 @@ impl Render for WatchStory {
                             Button::new("query-step-goal")
                                 .label("Query step goal")
                                 .on_click(cx.listener(|this, _, _, cx| this.query_step_goal(cx))),
+                        )
+                        .child(
+                            Button::new("sync-time")
+                                .label("Sync time")
+                                .on_click(cx.listener(|this, _, _, cx| this.sync_time(cx))),
                         ),
                 )
+                .children(self.last_time_synced.map(|seconds| {
+                    format!("Time last synced: {seconds} (unix seconds)")
+                }))
                 .child(match self.step_goal {
                     Some(goal) => format!("Step goal: {goal}"),
                     None => "Step goal: -".into(),
