@@ -16,6 +16,7 @@ import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.util.Log;
 import java.lang.ref.WeakReference;
@@ -44,6 +45,8 @@ public final class WatchBle {
     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
 
     private static final int PERMISSION_REQUEST_CODE = 7342;
+    private static final String PREFS_NAME = "watch_ble";
+    private static final String PREF_LAST_MAC = "last_mac";
 
     private static final String[] BLE_PERMISSIONS = {
         Manifest.permission.BLUETOOTH_CONNECT,
@@ -140,6 +143,27 @@ public final class WatchBle {
     private static void opFinished() {
         opInFlight = false;
         drain();
+    }
+
+    /**
+     * Called from Rust once at startup. Reconnects to whichever watch was last successfully
+     * connected to (saved in {@link #onServicesDiscovered} once `FEEA` is actually found, not
+     * just on every connection attempt), if any. No-op if none is remembered yet.
+     */
+    @SuppressWarnings("unused")
+    public static void tryReconnectLastDevice() {
+        if (appContext == null) {
+            Log.e(TAG, "tryReconnectLastDevice() called before init(activity)");
+            return;
+        }
+        String mac = lastMacPrefs().getString(PREF_LAST_MAC, null);
+        if (mac != null) {
+            connect(mac);
+        }
+    }
+
+    private static SharedPreferences lastMacPrefs() {
+        return appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
     }
 
     /** Called from Rust to start a connection to the watch at this MAC address. */
@@ -299,6 +323,7 @@ public final class WatchBle {
                 nativeBleDisconnected();
                 return;
             }
+            lastMacPrefs().edit().putString(PREF_LAST_MAC, g.getDevice().getAddress()).apply();
             nativeBleReady();
         }
 

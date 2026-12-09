@@ -57,6 +57,7 @@ struct Registration {
     disconnect: usize,
     start_scan: usize,
     stop_scan: usize,
+    try_reconnect_last_device: usize,
 }
 
 // SAFETY: the addresses are to a JavaVM, a global class ref and method IDs, all of which stay
@@ -108,11 +109,18 @@ pub unsafe fn register(env: *mut JNIEnv) {
         let disconnect = get_method(env, class, c"disconnect".as_ptr(), c"()V".as_ptr());
         let start_scan = get_method(env, class, c"startScan".as_ptr(), c"()V".as_ptr());
         let stop_scan = get_method(env, class, c"stopScan".as_ptr(), c"()V".as_ptr());
+        let try_reconnect_last_device = get_method(
+            env,
+            class,
+            c"tryReconnectLastDevice".as_ptr(),
+            c"()V".as_ptr(),
+        );
         if connect.is_null()
             || send_frame.is_null()
             || disconnect.is_null()
             || start_scan.is_null()
             || stop_scan.is_null()
+            || try_reconnect_last_device.is_null()
         {
             log::error!("Could not find one or more WatchBle methods");
             return;
@@ -133,6 +141,7 @@ pub unsafe fn register(env: *mut JNIEnv) {
             disconnect: disconnect as usize,
             start_scan: start_scan as usize,
             stop_scan: stop_scan as usize,
+            try_reconnect_last_device: try_reconnect_last_device as usize,
         }
     };
     let _ = REGISTRATION.set(registration);
@@ -225,6 +234,12 @@ pub fn start_scan() {
 /// Stops an in-progress scan. Harmless if none is running.
 pub fn stop_scan() {
     call_no_args(|r| r.stop_scan);
+}
+
+/// Reconnects to whichever watch was last successfully connected to, if any. Meant to be
+/// called once at startup (see `lib.rs`'s `nativeStart`).
+pub fn try_reconnect_last_device() {
+    call_no_args(|r| r.try_reconnect_last_device);
 }
 
 fn call_no_args(method: impl FnOnce(&Registration) -> usize) {

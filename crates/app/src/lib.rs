@@ -35,6 +35,7 @@ mod android {
         unsafe { ime::register(env, class) };
         // SAFETY: `env` is a valid JNI environment for the current thread.
         unsafe { watch_ble::register(env) };
+        watch_ble::try_reconnect_last_device();
 
         let initial = usize::try_from(story).ok();
 
