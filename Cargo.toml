@@ -7,13 +7,13 @@ edition = "2024"
 
 # gpui and the components come from Forge Super, all pinned to one commit. To move to a newer
 # one, change every `rev` below to the same new commit and refresh [patch.crates-io].
-# This commit is on the gpui-android-trial branch.
+# This commit is on Forge Super's main.
 [workspace.dependencies]
-gpui = { git = "https://github.com/mentenaz/mentenaz.Forge.Super", rev = "5b23fb8e5e1c1c9f002c7d6745bab43b020793dd", default-features = false }
-gpui_android = { git = "https://github.com/mentenaz/mentenaz.Forge.Super", rev = "5b23fb8e5e1c1c9f002c7d6745bab43b020793dd" }
-gpui-component = { git = "https://github.com/mentenaz/mentenaz.Forge.Super", rev = "5b23fb8e5e1c1c9f002c7d6745bab43b020793dd" }
-gpui-component-assets = { git = "https://github.com/mentenaz/mentenaz.Forge.Super", rev = "5b23fb8e5e1c1c9f002c7d6745bab43b020793dd" }
-gpui-component-story = { git = "https://github.com/mentenaz/mentenaz.Forge.Super", rev = "5b23fb8e5e1c1c9f002c7d6745bab43b020793dd" }
+gpui = { git = "https://github.com/mentenaz/mentenaz.Forge.Super", rev = "a805161ce7e8c35fa77440a96f83dea5fa2e62cb", default-features = false }
+gpui_android = { git = "https://github.com/mentenaz/mentenaz.Forge.Super", rev = "a805161ce7e8c35fa77440a96f83dea5fa2e62cb" }
+gpui-component = { git = "https://github.com/mentenaz/mentenaz.Forge.Super", rev = "a805161ce7e8c35fa77440a96f83dea5fa2e62cb" }
+gpui-component-assets = { git = "https://github.com/mentenaz/mentenaz.Forge.Super", rev = "a805161ce7e8c35fa77440a96f83dea5fa2e62cb" }
+gpui-component-story = { git = "https://github.com/mentenaz/mentenaz.Forge.Super", rev = "a805161ce7e8c35fa77440a96f83dea5fa2e62cb" }
 log = "0.4"
 
 [workspace.lints]
@@ -30,14 +30,3 @@ calloop = { git = "https://github.com/zed-industries/calloop", rev = "3759371fee
 notify = { git = "https://github.com/zed-industries/notify", rev = "d842f16b2716bd60f09caf3ae3a894237ab38f54" }
 notify-types = { git = "https://github.com/zed-industries/notify", rev = "d842f16b2716bd60f09caf3ae3a894237ab38f54" }
 khronos-egl = { git = "https://github.com/zed-industries/khronos-egl", rev = "42214b36347b108fd9630ca6254b96dde59e04fe" }
-
-# Temporary: build against the uncommitted mobile-layout fixes in the
-# zed_Source_mobile worktree instead of the pushed rev above. Remove once
-# that worktree's commit is pushed to Forge Super and the rev pins above are
-# updated to it.
-[patch."https://github.com/mentenaz/mentenaz.Forge.Super"]
-gpui = { path = "../../zed_Source_mobile/crates/gpui" }
-gpui_android = { path = "../../zed_Source_mobile/crates/gpui_android" }
-gpui-component = { path = "../../zed_Source_mobile/crates/gpui_component" }
-gpui-component-assets = { path = "../../zed_Source_mobile/crates/gpui_component_assets" }
-gpui-component-story = { path = "../../zed_Source_mobile/crates/gpui_component_story" }
